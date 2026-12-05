@@ -4,7 +4,7 @@ Zhuolin Kuang (z5kuang@ucsd.edu)
 ## Introduction
 This project is an observational data analysis of Google Maps reviews and business information for locations in Hawaii. A business response is one visible form of customer engagement. How frequent they respond, how quickly they resopnd, and the tone of their replies may vary with the kind of business and may be associated with their overall ratings. Understanding these patterns can describe how engagement and public review outcomes move together and determine whether active customer engagement measurably improves business performance. Therefore, in this project, I will examine data from Google Local dataset, which contains reviews and business metadata collected through September 2021 in Hawaii and explore the relationship between business response behaviors (response time and response sentiment) and customer ratings.
 
-With this motivation, my central research question for this project will be: **Across Hawaii businesses, are the Google-listed customer average ratings of a business associated with its response delay, and response sentiment? If so, do these associations vary by location of business (ZIP code)?**
+With this motivation, my central research question for this project is: **Across Hawaii businesses, are the Google-listed customer average ratings of a business associated with its response delay, and response sentiment? If so, do these associations vary by location of business (ZIP code)?**
 
 Response delay will be determined by the median difference between the response timestamp and review timestamp, calculated only for valid responses with nonnegative delay. Response sentiment will be measured with the VADER sentiment score for the response text, and averaged by business. Additionally, I will extract the five-digit ZIP code from each business’s address when available. However, ZIP code may not capture every meaningful difference between locations because some ZIP codes may have too few businesses for reliable comparisons. 
 
@@ -37,7 +37,7 @@ To turn review-level records into one row per business for later analysis, I cle
 5. Then I extracted the ZIP codes. I used a regular expression to pull the last five-digit number starting with 967 or 968 (Hawaii's ZIP prefixes) from each address. 
 6. Finally, I aggregated all data to one row per business. Grouping by gmap_id, I computed each business's ZIP code, Google average rating, median valid response delay, mean reply sentiment, number of replies, number of reviews, and response rate (replies/reviews). I also added a responded flag and log_delay, the base-10 log of the median delay (explained below). I used the median for delay because a single reply posted months late would pull a mean far away from how the business usually behaves.
 
-Two things about this process matter for the rest of the analysis. First, avg_rating is Google's overall rating for the business, computed by Google over all its reviews, not just the reviews in this 10-core file. Second, delay and sentiment only exist for businesses that replied at least once (28% of businesses). I leave them missing for the other 72% rather than filling them with 0, because a business that never replied has no reply to time or score. The Assessment of Missingness section looks at what this means for my conclusions.
+Two things about this process matter for the rest of the analysis. First, avg_rating is Google's overall rating for the business, computed by Google over all its reviews, not just the reviews in this 10-core file. Second, delay and sentiment only exist for businesses that replied at least once (28% of businesses). I leave them missing for the other 72% rather than filling them with 0, because a business that never replied has no reply to time or score.
 
 The first five rows of the cleaned business-level DataFrame:
 | gmap_id | zip_code | avg_rating | response_delay_hours | response_sentiment | response_count | review_count | response_rate | responded | log_delay |
@@ -50,16 +50,51 @@ The first five rows of the cleaned business-level DataFrame:
 
 ### Univariate EDA
 Google ratings are concentrated between 4 and 5 stars: the median is 4.4, and 86% of businesses are rated 4.0 or higher. A long left tail reaches down to 1.2 stars, but fewer than 1% of businesses are rated below 3. With so little spread, there isn't much variation for response behavior to explain.
+ 
+<iframe
+  src="assets/rating_hist.html"
+  width="800"
+  height="600"
+  frameborder="0"
+></iframe>
 
 On the raw scale, median response delay is extremely right-skewed. It ranges from about 6 minutes to about 29,849 hours (3.4 years), with a median of 61 hours and a mean of 631 hours, so nearly every business lands in the first bar of a raw histogram. I therefore plot the log of delay, where each step is a tenfold change. That matches how delay matters in practice: going from 1 day to 10 days is a big change, while going from 300 to 310 days is not. On this scale the distribution is roughly symmetric. The typical business replies within a few days, and about 46% have a median delay between 10 and 100 hours.
 
+<iframe
+  src="assets/log_delay_hist.html"
+  width="800"
+  height="600"
+  frameborder="0"
+></iframe>
+
 Business replies are overwhelmingly positive. The median business has a mean sentiment of 0.70, the middle 50% fall between 0.51 and 0.83, and only about 1% of responding businesses have a negative average. The left tail probably includes apologetic replies to complaints, since VADER scores words like "sorry" and "unfortunately" as negative.
 
+<iframe
+  src="assets/sentiment_hist.html"
+  width="800"
+  height="600"
+  frameborder="0"
+></iframe>
 
 ### Bivariate EDA
 Businesses that responded to at least one review and those that never did have the same median rating (4.4 stars). The responders' mean is only slightly higher (4.38 vs. 4.31, dashed lines). Simply replying is not linked to a large difference in rating.
 
+<iframe
+  src="assets/responded_box.html"
+  width="800"
+  height="600"
+  frameborder="0"
+></iframe>
+
 Among responding businesses, fast and slow responders appear at every rating level, and there is no visible trend between response delay and rating (Spearman's ρ = 0.05). The same is true for response sentiment (ρ = −0.06). Delay and sentiment are also nearly unrelated to each other (ρ = −0.05), so they carry different information. Any association with rating will have to be detected statistically, because it is too small to see in a plot.
+
+ 
+<iframe
+  src="assets/delay_rating_scatter.html"
+  width="800"
+  height="600"
+  frameborder="0"
+></iframe>
 
 ### Interesting Aggregates
 I split businesses into three rating groups (about 19%, 48% and 33% of businesses) and summarized how each group responds:
@@ -74,9 +109,18 @@ Higher-rated businesses respond somewhat more often (32% of businesses rated 4.6
  
 **Mean rating of responders vs. non-responders, by ZIP code.** This pivot table covers the 10 ZIP codes with the most businesses:
  
-<!-- TODO: In the notebook, run  print(zip_pivot.round(2).to_markdown())  and paste the table below. -->
- 
-> **[Paste the ZIP code pivot table here]**
+|   zip_code |   False |   True |
+|-----------:|--------:|-------:|
+|      96720 |    4.34 |   4.43 |
+|      96732 |    4.16 |   4.28 |
+|      96740 |    4.33 |   4.41 |
+|      96753 |    4.46 |   4.46 |
+|      96761 |    4.39 |   4.5  |
+|      96797 |    4.23 |   4.32 |
+|      96813 |    4.28 |   4.42 |
+|      96814 |    4.24 |   4.32 |
+|      96815 |    4.18 |   4.24 |
+|      96817 |    4.25 |   4.4  |
  
 In all 10 ZIP codes, businesses that responded have a higher mean rating than those that never did. The gap ranges from almost nothing (96753) to about 0.15 stars (96813 and 96817). The direction is the same everywhere and only the size changes, which gives a first look at the second half of my research question: whether location changes the relationship.
 
@@ -274,12 +318,5 @@ Does my final model predict ratings worse for businesses in Honolulu than for bu
 - **Significance level:** 0.05.
  
 To simulate the null, I randomly shuffled the Honolulu / rest-of-Hawaii labels among the test businesses 1,000 times, keeping the final model's predictions fixed, and recomputed the difference in RMSE each time.
- 
-<iframe
-  src="assets/fairness_null.html"
-  width="800"
-  height="600"
-  frameborder="0"
-></iframe>
  
 The final model's RMSE is **0.424** stars for Honolulu businesses and **0.390** stars for businesses in the rest of Hawaii, an observed difference of **0.034** stars. The p-value is **0.476**, well above 0.05, so I **fail to reject the null hypothesis**. Differences this large come up often just from randomly splitting the test businesses into two groups of these sizes, so there is no evidence that the model performs worse for Honolulu businesses than for businesses elsewhere in Hawaii. This doesn't prove the model is perfectly fair, but the data are consistent with it performing similarly in both groups.
