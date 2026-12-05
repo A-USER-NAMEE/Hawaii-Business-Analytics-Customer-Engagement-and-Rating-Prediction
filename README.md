@@ -91,7 +91,28 @@ Both features would be known at the time of prediction, because they describe ho
 I evaluate the model with root mean squared error (RMSE). It is measured in stars, so it's easy to interpret, and it penalizes large mistakes more heavily than mean absolute error does. That matters here because most ratings sit between 4 and 5, so the costly mistakes are badly mispredicting the few low-rated businesses. I hold out 20% of the businesses as a test set and score every model on it, so the baseline and final models can be compared fairly.
 
 ## Baseline Model
+My baseline model is a **linear regression** that predicts a business's average Google rating (1–5 stars). 
 
+**Features (3 total):**
+
+| Feature | Type | How it's handled |
+|---|---|---|
+| `response_delay_hours`: the business's median time (in hours) between a review and its reply | Quantitative | Used as-is |
+| `response_sentiment`: the average VADER sentiment score of the business's replies (−1 = very negative, +1 = very positive) | Quantitative | Used as-is |
+| `zip_code`: the ZIP code from the business's address | Nominal | One-hot encoded |
+
+That's **2 quantitative and 1 nominal** feature. ZIP code has no natural order, so I one-hot encoded it, which gives each ZIP code its own 0/1 column. ZIP codes with fewer than 10 businesses in the training data are combined into one "infrequent" column. That way the model doesn't learn from just a handful of businesses. If a ZIP code shows up in the test data but never appeared in the training data, it gets all zeros.
+
+The model only includes businesses that replied to at least one review (3,261 businesses), because the other two features don't exist for businesses that never respond. I trained it on 80% of these businesses (2,608) and tested it on the other 20% (653), which the model never saw during training.
+
+**Performance on the test set:**
+
+| Model | RMSE | MAE | R² |
+|---|---|---|---|
+| Always guess the average rating | 0.408 | 0.303 | −0.002 |
+| **Baseline model** | **0.402** | **0.295** | **0.029** |
+
+The model is not good because on businesses it has never seen, the model's predictions are off by about 0.40 stars on average. A model that just guesses the average rating for every business is off by 0.41 stars. So knowing a business's response delay, response sentiment and ZIP code improves the guess by less than 0.01 stars. The R² of 0.029 means the model explains only about 3% of the differences in ratings between businesses. Most of that small improvement comes from ZIP code: a model using only response delay and response sentiment does no better than guessing the average (R² = 0.00). The model does about as well on the training data (RMSE = 0.388) as on the test data (RMSE = 0.402), so it isn't memorizing the training businesses. It's simply too weak to predict ratings well.
 
 
 ## Final Model
