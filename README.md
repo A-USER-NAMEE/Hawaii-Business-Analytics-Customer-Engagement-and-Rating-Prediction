@@ -40,6 +40,7 @@ To turn review-level records into one row per business for later analysis, I cle
 Two things about this process matter for the rest of the analysis. First, avg_rating is Google's overall rating for the business, computed by Google over all its reviews, not just the reviews in this 10-core file. Second, delay and sentiment only exist for businesses that replied at least once (28% of businesses). I leave them missing for the other 72% rather than filling them with 0, because a business that never replied has no reply to time or score.
 
 The first five rows of the cleaned business-level DataFrame:
+
 | gmap_id | zip_code | avg_rating | response_delay_hours | response_sentiment | response_count | review_count | response_rate | responded | log_delay |
 |:---|:---|---:|---:|---:|---:|---:|---:|:---|---:|
 | 0x0:0x9edcb14b0cf1ec04 | 96813 | 4.2 | 360.27 | 0.85 | 21 | 22 | 0.95 | True | 2.56 |
@@ -180,17 +181,13 @@ None of the 1,000 shuffled K–S statistics were as large as the observed one:
 
 This means that the missingness of response sentiment is **not MCAR**. It is associated with rating and location, which is consistent with MAR with respect to those columns. The businesses in my later analyses, the roughly 28% that responded, are therefore not a random sample of all businesses: they are slightly higher-rated and unevenly spread across ZIP codes. My conclusions about response delay and sentiment apply to businesses that respond, not to every Hawaii business. For the same reason, I do not fill missing sentiment or delay with 0, since a business that never responded has no response to measure.
 
-
-
-
-
 ## Hypothesis Testing 
 ### 1. Is rating associated with response delay or sentiment?
  
 - **Null hypothesis:** Among responding businesses, there is no monotonic association between average rating and the predictor (median response delay, or mean response sentiment). Any correlation in the sample is due to random chance.
 - **Alternative hypothesis:** Among responding businesses, average rating is monotonically associated with the predictor (in either direction).
 - **Test statistic:** Spearman's rank correlation (ρ) between the predictor and average rating.
-- **Method:** I shuffled ratings across businesses 5,000 times, recomputed ρ each time, and used a two-sided p-value: the share of shuffled |ρ| at least as large as the observed |ρ|. I tested each predictor separately.
+- **Method:** I shuffled ratings across businesses 5,000 times, recomputed ρ each time, and used a two-sided p-value: the share of shuffled \|ρ\| at least as large as the observed \|ρ\|. I tested each predictor separately.
  
 I chose Spearman's ρ because I care about whether higher delay or sentiment tends to go with higher (or lower) ratings, not about a specific straight-line relationship. Spearman's ρ only uses ranks, so it isn't distorted by the extremely skewed delays, and it gives the same result for delay in hours or in log hours. A permutation test does not need assumptions about the shape of either distribution. The test is two-sided because, before looking at the data, a relationship in either direction was plausible.
  
@@ -303,7 +300,6 @@ I used `GridSearchCV` with 5-fold cross-validation on the training set only, try
 | **Final** | **0.3865** | **0.4009** | **0.2941** | **0.0326** |
  
 The final model improves on the baseline on every test-set metric: RMSE drops from 0.4016 to 0.4009, MAE from 0.2949 to 0.2941, and R² rises from 0.029 to 0.033. The training and test RMSE are still close, so the extra flexibility didn't lead to overfitting. The improvement is real but small. Predictions are still off by about 0.40 stars on average, which confirms the main finding of this project: how a business responds to reviews, together with where it is located, tells us very little about its Google rating.
-
 
 
 ## Fairness Analysis
